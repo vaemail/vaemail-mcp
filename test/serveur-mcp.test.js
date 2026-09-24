@@ -113,7 +113,7 @@ test('une erreur de l\'API revient lisible, avec l\'action corrective', async ()
           code: 'RECIPIENT_SUPPRESSED',
           message: 'Destinataire dans la liste de suppression.',
           retryable: false,
-          resolution: { action: 'remove_from_suppression_list', endpoint: '/v3/smtp/blockedContacts' },
+          resolution: { action: 'remove_from_suppression_list', endpoint: 'DELETE /api/v1/suppressions/{email}' },
         },
       },
     }],

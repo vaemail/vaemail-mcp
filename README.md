@@ -130,8 +130,8 @@ try {
 
 Also: `capabilities()`, `health()`, `validate()`, `getMessage()`,
 `listMessages()`, `listDomains()`, `addDomain()`, `verifyDomain()`,
-`dnsRecords()`, `diagnoseDeliverability()`, `listSuppressions()`, `usage()`,
-`auditLogs()`.
+`dnsRecords()`, `diagnoseDeliverability()`, `listSuppressions()`,
+`removeSuppression()`, `usage()`, `auditLogs()`.
 
 A Python SDK with the same surface is available: `pip install vaemail`
 (<https://github.com/vaemail/vaemail-python>).
