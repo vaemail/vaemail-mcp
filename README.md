@@ -32,6 +32,16 @@ Or as a config block:
 }
 ```
 
+`GET /api/v1/me` identifies the tenant, key prefix, scopes and `mode` without
+returning the secret. Contact operations accept a tenant-unique
+`external_reference` for CRM identifiers and upserts.
+
+Use a sandbox API key for integration tests: reads work normally, while every write
+is validated in a transaction that is always rolled back. No row, job, email, SMS,
+webhook or outbound HTTP call is emitted, and idempotency keys are not stored.
+Sandbox write responses carry `X-VaEmail-Sandbox: 1` and `sandbox: true` in JSON
+objects. A sandbox response is never evidence that an email was delivered.
+
 Check everything is wired up:
 
 ```bash
