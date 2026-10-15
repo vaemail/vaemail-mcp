@@ -86,3 +86,42 @@ test('une erreur d\'API dit quoi faire et si l\'appel peut être rejoué', async
     },
   );
 });
+
+test('me() interroge /api/v1/me', async () => {
+  const { appels, faux } = espion({ success: true, data: { mode: 'sandbox' }, sandbox: true });
+
+  const reponse = await new VaEmail({ apiKey: 'k', fetch: faux }).me();
+
+  assert.equal(appels[0].url, `${DEFAULT_BASE_URL}/api/v1/me`);
+  assert.equal(appels[0].options.method, 'GET');
+  assert.equal(reponse.data.mode, 'sandbox');
+});
+
+test('externalReference part en external_reference à la création et en upsert', async () => {
+  const { appels, faux } = espion({ id: 7 });
+  const client = new VaEmail({ apiKey: 'k', fetch: faux });
+
+  await client.createContact({ email: 'a@exemple.fr', externalReference: 'CRM-1' });
+  await client.createContact({ email: 'b@exemple.fr', externalReference: 'CRM-2', listIds: [3] }, { upsert: true });
+
+  assert.equal(appels[0].url, `${DEFAULT_BASE_URL}/v3/contacts`);
+  assert.deepEqual(JSON.parse(appels[0].options.body), { email: 'a@exemple.fr', external_reference: 'CRM-1' });
+  assert.deepEqual(JSON.parse(appels[1].options.body), {
+    email: 'b@exemple.fr', listIds: [3], external_reference: 'CRM-2', updateEnabled: true,
+  });
+});
+
+test('externalReference filtre la liste et s\'efface en mise à jour', async () => {
+  const { appels, faux } = espion();
+  const client = new VaEmail({ apiKey: 'k', fetch: faux });
+
+  await client.listContacts({ externalReference: 'CRM 1', limit: 10 });
+  await client.updateContact('a@exemple.fr', { externalReference: null });
+  await client.updateContact('a@exemple.fr', { attributes: { FIRSTNAME: 'Ana' } });
+
+  assert.equal(appels[0].url, `${DEFAULT_BASE_URL}/v3/contacts?limit=10&external_reference=CRM+1`);
+  assert.equal(appels[1].options.method, 'PUT');
+  assert.equal(appels[1].url, `${DEFAULT_BASE_URL}/v3/contacts/a%40exemple.fr`);
+  assert.deepEqual(JSON.parse(appels[1].options.body), { external_reference: null });
+  assert.deepEqual(JSON.parse(appels[2].options.body), { attributes: { FIRSTNAME: 'Ana' } });
+});
