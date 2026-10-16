@@ -143,6 +143,33 @@ Also: `capabilities()`, `health()`, `validate()`, `getMessage()`,
 `dnsRecords()`, `diagnoseDeliverability()`, `listSuppressions()`,
 `removeSuppression()`, `usage()`, `auditLogs()`.
 
+## Connecter Stripe
+
+Utilise une clé Stripe restreinte `rk_live_` ou `rk_test_`, avec Customers en lecture et
+Webhook Endpoints en écriture. Une clé secrète `sk_` est refusée. VaEmail ne renvoie
+aucun secret Stripe : l'état de la connexion expose uniquement les quatre derniers
+caractères de la clé et du token du webhook.
+
+Routes REST :
+
+- `GET /api/v1/integrations/stripe` : lire l'état de la connexion ;
+- `POST /api/v1/integrations/stripe` : créer ou réconcilier le webhook, avec
+  `{"api_key":"rk_live_..."}` et la portée `settings.write` ;
+- `DELETE /api/v1/integrations/stripe` : supprimer le webhook Stripe puis la connexion
+  locale. Action irréversible, à confirmer explicitement par un humain.
+
+Stripe appelle `POST /api/v1/webhooks/stripe/{token}`. Cette route publique vérifie
+`Stripe-Signature` et ne reçoit pas la clé API VaEmail.
+
+Événements pris en charge et déclencheurs d'automatisation :
+
+| Événement Stripe | Déclencheur VaEmail |
+| --- | --- |
+| `invoice.payment_failed` | `stripe_payment_failed` (`payment_failed`) |
+| `customer.subscription.created` | `stripe_subscription_created` (`subscription_created`) |
+| `customer.subscription.deleted` | `stripe_subscription_deleted` (`subscription_deleted`) |
+| `checkout.session.completed` | `stripe_checkout_completed` (`checkout_completed`) |
+
 A Python SDK with the same surface is available: `pip install vaemail`
 (<https://github.com/vaemail/vaemail-python>).
 
