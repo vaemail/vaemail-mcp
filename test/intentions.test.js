@@ -93,7 +93,7 @@ test('envoyer_newsletter sans « quand » laisse un brouillon et ne programme ri
 test('envoyer_newsletter refuse une liste ambiguë et nomme les candidates', async () => {
   const { ctx, appels } = contexte([route('GET', '/v3/contacts/lists', LISTES)]);
 
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: 'actu', quand: 'maintenant' });
+  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: 'actu', quand: 'maintenant', confirme: true });
 
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /Plusieurs listes correspondent/);
@@ -183,4 +183,37 @@ test('importer_contacts crée la liste absente, n\'envoie jamais emailBlacklist,
   assert.equal(imp.corps.emailBlacklist, undefined);
   assert.deepEqual(imp.corps.listIds, [90]);
   assert.deepEqual(imp.corps.jsonBody[0], { email: 'a@b.fr', attributes: { SOCIETE: 'Blin SA', FIRSTNAME: 'Anne', LASTNAME: 'Blin' } });
+});
+
+for (const [libelle, confirme] of [['absente', undefined], ['false', false], ['chaîne true', 'true'], ['nombre 1', 1]]) {
+  test(`envoyer_newsletter refuse une confirmation ${libelle} avant tout réseau`, async () => {
+    const { ctx, appels } = contexte([]);
+    const r = await appeler(ctx, 'vaemail_envoyer_newsletter', {
+      sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant', confirme, test_vers: 'test@exemple.fr',
+    });
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /CONFIRMATION_REQUIRED/);
+    assert.match(r.content[0].text, /confirme: true/);
+    assert.deepEqual(appels, []);
+  });
+}
+
+test('envoyer_newsletter exige aussi la confirmation pour now', async () => {
+  const { ctx, appels } = contexte([]);
+  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: '53', quand: ' NOW ' });
+  assert.equal(r.isError, true);
+  assert.deepEqual(appels, []);
+});
+
+test('envoyer_newsletter avec confirme true crée et envoie immédiatement', async () => {
+  const { ctx, appels } = contexte([
+    route('GET', '/v3/contacts/lists', LISTES),
+    route('POST', '/v3/emailCampaigns/63/sendNow', { recipients: 120 }),
+    route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 63 } }),
+  ]);
+  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant', confirme: true });
+  assert.equal(r.isError, false, JSON.stringify(r.content));
+  assert.equal(r.structuredContent.statut, "en cours d'envoi");
+  assert.equal(appels.filter((a) => a.url.endsWith('/sendNow')).length, 1);
+  assert.deepEqual(appels.map((a) => a.methode), ['GET', 'POST', 'POST']);
 });

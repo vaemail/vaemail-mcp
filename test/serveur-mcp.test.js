@@ -72,6 +72,11 @@ test('tools/list décrit chaque outil avec un schéma exploitable', async () => 
 
   const envoi = r.result.tools.find((o) => o.name === 'vaemail_send_email');
   assert.equal(envoi.annotations.readOnlyHint, false);
+  assert.equal(envoi.annotations.destructiveHint, true);
+  assert.equal(lecture.annotations.destructiveHint, false);
+  const newsletter = r.result.tools.find((o) => o.name === 'vaemail_envoyer_newsletter');
+  assert.equal(newsletter.annotations.destructiveHint, true);
+  assert.equal(newsletter.inputSchema.properties.confirme.type, 'boolean');
 });
 
 test('une notification ne reçoit aucune réponse', async () => {
