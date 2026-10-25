@@ -52,7 +52,8 @@ npx vaemail init
 
 | Tool | What it does |
 | --- | --- |
-| `vaemail_envoyer_newsletter` | Newsletter to a contact list, in French: resolves the list by name, creates, tests, schedules or sends. No "quand" = draft. Immediate sending ("maintenant" or "now") requires explicit human approval and boolean `confirme: true`, otherwise no network call or campaign creation occurs. |
+| `vaemail_preparer_envoi` | Prepares a newsletter draft, resolves the list, optionally sends a test, and returns a recap plus a one-use confirmation token. It never sends or schedules. |
+| `vaemail_confirmer_envoi` | Executes the scheduled or immediate newsletter prepared with the token, after explicit human confirmation. This is destructive. |
 | `vaemail_ou_en_est_ma_campagne` | Where a campaign stands, in plain sentences: scheduled, sending, sent, opens, clicks. |
 | `vaemail_qui_est_abonne` | Lists by folder with subscriber counts, or the lists and status of one address. |
 | `vaemail_importer_contacts` | Adds contacts to a list (created if missing). Never re-subscribes an unsubscribed address. |
@@ -70,7 +71,7 @@ npx vaemail init
 | `vaemail_get_usage` | Quota, daily cap on the key, what is left. |
 | `vaemail_get_audit_log` | What this key has done, to report it accurately. |
 
-Both `vaemail_envoyer_newsletter` and `vaemail_send_email` advertise
+Both `vaemail_confirmer_envoi` and `vaemail_send_email` advertise
 `destructiveHint: true`: sending externally is irreversible. The newsletter confirmation
 guard applies to immediate sending; drafts and scheduled campaigns keep their existing behavior.
 

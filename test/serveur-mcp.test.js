@@ -74,9 +74,12 @@ test('tools/list décrit chaque outil avec un schéma exploitable', async () => 
   assert.equal(envoi.annotations.readOnlyHint, false);
   assert.equal(envoi.annotations.destructiveHint, true);
   assert.equal(lecture.annotations.destructiveHint, false);
-  const newsletter = r.result.tools.find((o) => o.name === 'vaemail_envoyer_newsletter');
-  assert.equal(newsletter.annotations.destructiveHint, true);
-  assert.equal(newsletter.inputSchema.properties.confirme.type, 'boolean');
+  const preparation = r.result.tools.find((o) => o.name === 'vaemail_preparer_envoi');
+  const confirmation = r.result.tools.find((o) => o.name === 'vaemail_confirmer_envoi');
+  assert.equal(preparation.annotations.readOnlyHint, false);
+  assert.equal(preparation.annotations.destructiveHint, false);
+  assert.equal(confirmation.annotations.readOnlyHint, false);
+  assert.equal(confirmation.annotations.destructiveHint, true);
 });
 
 test('une notification ne reçoit aucune réponse', async () => {

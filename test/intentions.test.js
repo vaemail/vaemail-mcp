@@ -46,7 +46,7 @@ async function appeler(ctx, name, args) {
   return r.result;
 }
 
-test('envoyer_newsletter retrouve la liste par un bout de son nom, teste, puis programme', async () => {
+test('preparer puis confirmer retrouve la liste, teste, puis programme', async () => {
   const { ctx, appels } = contexte([
     route('GET', '/v3/contacts/lists', LISTES),
     route('POST', '/v3/emailCampaigns/61/sendTest', { message: 'ok' }),
@@ -57,13 +57,15 @@ test('envoyer_newsletter retrouve la liste par un bout de son nom, teste, puis p
     route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 61 } }),
   ]);
 
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', {
+  const r = await appeler(ctx, 'vaemail_preparer_envoi', {
     sujet: 'Budget formation', contenu: 'Bonjour,\n\nvoici la lettre.', liste: 'actu bienvenum (base',
     quand: '2036-09-17 10:00', test_vers: 'test@agencesw.com',
   });
 
   assert.equal(r.isError, false, JSON.stringify(r.content));
-  assert.equal(r.structuredContent.statut, 'programmée');
+  assert.equal(r.structuredContent.statut, 'à confirmer');
+  const confirmation = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: r.structuredContent.jeton });
+  assert.equal(confirmation.structuredContent.statut, 'programmée');
   assert.equal(r.structuredContent.liste.id, 50);
   assert.match(r.structuredContent.resume, /3 jours/);
   assert.match(r.structuredContent.lien_admin, /admin\/campaigns\/61$/);
@@ -84,7 +86,7 @@ test('envoyer_newsletter sans « quand » laisse un brouillon et ne programme ri
     route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 62 } }),
   ]);
 
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: '<p>x</p>', liste: '53' });
+  const r = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: '<p>x</p>', liste: '53' });
 
   assert.equal(r.structuredContent.statut, 'brouillon');
   assert.ok(!appels.some((a) => /schedule|sendNow/.test(a.url)));
@@ -93,7 +95,7 @@ test('envoyer_newsletter sans « quand » laisse un brouillon et ne programme ri
 test('envoyer_newsletter refuse une liste ambiguë et nomme les candidates', async () => {
   const { ctx, appels } = contexte([route('GET', '/v3/contacts/lists', LISTES)]);
 
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: 'actu', quand: 'maintenant', confirme: true });
+  const r = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: 'x', liste: 'actu', quand: 'maintenant' });
 
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /Plusieurs listes correspondent/);
@@ -104,7 +106,7 @@ test('envoyer_newsletter refuse une liste ambiguë et nomme les candidates', asy
 test('envoyer_newsletter refuse une date passée', async () => {
   const { ctx } = contexte([route('GET', '/v3/contacts/lists', LISTES)]);
 
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: '53', quand: '2020-01-01 10:00' });
+  const r = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: 'x', liste: '53', quand: '2020-01-01 10:00' });
 
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /déjà passée/);
@@ -185,35 +187,69 @@ test('importer_contacts crée la liste absente, n\'envoie jamais emailBlacklist,
   assert.deepEqual(imp.corps.jsonBody[0], { email: 'a@b.fr', attributes: { SOCIETE: 'Blin SA', FIRSTNAME: 'Anne', LASTNAME: 'Blin' } });
 });
 
-for (const [libelle, confirme] of [['absente', undefined], ['false', false], ['chaîne true', 'true'], ['nombre 1', 1]]) {
-  test(`envoyer_newsletter refuse une confirmation ${libelle} avant tout réseau`, async () => {
-    const { ctx, appels } = contexte([]);
-    const r = await appeler(ctx, 'vaemail_envoyer_newsletter', {
-      sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant', confirme, test_vers: 'test@exemple.fr',
-    });
-    assert.equal(r.isError, true);
-    assert.match(r.content[0].text, /CONFIRMATION_REQUIRED/);
-    assert.match(r.content[0].text, /confirme: true/);
-    assert.deepEqual(appels, []);
-  });
-}
-
-test('envoyer_newsletter exige aussi la confirmation pour now', async () => {
-  const { ctx, appels } = contexte([]);
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: '53', quand: ' NOW ' });
-  assert.equal(r.isError, true);
-  assert.deepEqual(appels, []);
-});
-
-test('envoyer_newsletter avec confirme true crée et envoie immédiatement', async () => {
+test('confirmer_envoi exécute une préparation immédiate à usage unique', async () => {
   const { ctx, appels } = contexte([
     route('GET', '/v3/contacts/lists', LISTES),
     route('POST', '/v3/emailCampaigns/63/sendNow', { recipients: 120 }),
     route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 63 } }),
   ]);
-  const r = await appeler(ctx, 'vaemail_envoyer_newsletter', { sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant', confirme: true });
+  const preparation = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant' });
+  const r = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: preparation.structuredContent.jeton });
   assert.equal(r.isError, false, JSON.stringify(r.content));
-  assert.equal(r.structuredContent.statut, "en cours d'envoi");
+  assert.equal(r.structuredContent.statut, 'en cours d’envoi');
   assert.equal(appels.filter((a) => a.url.endsWith('/sendNow')).length, 1);
   assert.deepEqual(appels.map((a) => a.methode), ['GET', 'POST', 'POST']);
+  const rejoue = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: preparation.structuredContent.jeton });
+  assert.equal(rejoue.isError, true);
+});
+
+test('confirmer_envoi refuse un jeton expiré sans exécuter l’envoi', async () => {
+  const { ctx, appels } = contexte([
+    route('GET', '/v3/contacts/lists', LISTES),
+    route('POST', '/v3/emailCampaigns/64/sendNow', { recipients: 120 }),
+    route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 64 } }),
+  ]);
+  const dateNow = Date.now;
+  const maintenant = dateNow();
+
+  try {
+    Date.now = () => maintenant;
+    const preparation = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant' });
+    Date.now = () => maintenant + 15 * 60 * 1000 + 1;
+    const r = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: preparation.structuredContent.jeton });
+
+    assert.equal(r.isError, true);
+    assert.match(r.content[0].text, /jeton a expiré/);
+    assert.match(r.content[0].text, /vaemail_preparer_envoi/);
+    assert.equal(r.content[0].text.includes('CONFIRMATION_TOKEN_EXPIRED'), true);
+    assert.equal(appels.filter((a) => a.url.endsWith('/sendNow')).length, 0);
+    const rejoue = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: preparation.structuredContent.jeton });
+    assert.equal(rejoue.isError, true);
+    assert.match(rejoue.content[0].text, /inconnu ou déjà utilisé/);
+  } finally {
+    Date.now = dateNow;
+  }
+});
+
+test('confirmer_envoi accepte un jeton valide avant quinze minutes', async () => {
+  const { ctx, appels } = contexte([
+    route('GET', '/v3/contacts/lists', LISTES),
+    route('POST', '/v3/emailCampaigns/65/sendNow', { recipients: 120 }),
+    route('POST', '/v3/emailCampaigns', { statut: 201, corps: { id: 65 } }),
+  ]);
+  const dateNow = Date.now;
+  const maintenant = dateNow();
+
+  try {
+    Date.now = () => maintenant;
+    const preparation = await appeler(ctx, 'vaemail_preparer_envoi', { sujet: 'S', contenu: 'x', liste: '53', quand: 'maintenant' });
+    Date.now = () => maintenant + 14 * 60 * 1000;
+    const r = await appeler(ctx, 'vaemail_confirmer_envoi', { jeton: preparation.structuredContent.jeton });
+
+    assert.equal(r.isError, false, JSON.stringify(r.content));
+    assert.equal(r.structuredContent.statut, 'en cours d’envoi');
+    assert.equal(appels.filter((a) => a.url.endsWith('/sendNow')).length, 1);
+  } finally {
+    Date.now = dateNow;
+  }
 });
