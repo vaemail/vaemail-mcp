@@ -6,7 +6,7 @@ MCP server and CLI for [VaEmail](https://vaemail.fr). Give an agent the ability 
 send email, authenticate a sending domain, track delivery and diagnose
 deliverability — without a human reading a dashboard in between.
 
-European infrastructure: servers in Germany, sending through Amazon SES Europe.
+European infrastructure: servers in Germany, sending through our European delivery infrastructure.
 
 ## Install
 
