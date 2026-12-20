@@ -1,5 +1,7 @@
 # VaEmail — email infrastructure for AI agents
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-vaemail-vaemail-mcp-64deb78a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-vaemail-vaemail-mcp-64deb78a)
+
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/vaemail/vaemail-mcp)
 
 MCP server and CLI for [VaEmail](https://vaemail.fr). Give an agent the ability to
